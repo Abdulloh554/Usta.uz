@@ -12,7 +12,6 @@ notificationRouter.get('/', validate({ query: notificationListQuerySchema }), co
 notificationRouter.get('/web-push/key', controller.webPushKey);
 notificationRouter.get('/unread', controller.unread);
 notificationRouter.post('/read-all', controller.readAll);
-notificationRouter.post('/test', controller.test);
 notificationRouter.post('/:id/read', validate({ params: idParamSchema }), controller.read);
 
 notificationRouter.post('/devices', validate({ body: deviceSchema }), controller.registerDevice);
