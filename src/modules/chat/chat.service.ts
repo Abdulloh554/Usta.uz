@@ -5,6 +5,8 @@ import { paginate } from '../../common/utils/http';
 import { emitToChat, emitToUser } from '../../sockets/emitter';
 import { SocketEvent } from '../../sockets/events';
 import { notify } from '../notification/notification.service';
+import { User } from '../user/user.model';
+import { Notification } from '../notification/notification.model';
 import { Chat, Message, MessageKind, type ChatDocument, type IMessage } from './chat.model';
 
 /**
@@ -140,10 +142,17 @@ export const sendMessage = async (
     // Also to the user room: the recipient may have the app open elsewhere, or
     // be closed entirely and reachable only by push.
     emitToUser(recipient.toString(), SocketEvent.CHAT_MESSAGE_NEW, payload);
+    // Every message is its own notification, titled with who wrote it, so a
+    // closed tab or a locked phone shows "Ali Valiyev: …" rather than a
+    // generic "new message".
+    const sender = await User.findById(senderId).select('firstName lastName').lean().catch(() => null);
+    const senderName = sender ? `${sender.firstName ?? ''} ${sender.lastName ?? ''}`.trim() : '';
     await notify({
       userId: recipient.toString(),
       type: NotificationType.NEW_MESSAGE,
       chatId,
+      title: senderName ? senderName.slice(0, 140) : undefined,
+      // A photo has no text; the localised "you have a new message" stands in.
       body: message.kind === MessageKind.TEXT ? message.text.slice(0, 120) : undefined,
       // The app routes conversations by job id, so the push carries it too —
       // tapping the notification has to open the chat, not just the app.
@@ -166,6 +175,13 @@ export const markRead = async (chatId: string, userId: string): Promise<void> =>
 
   chat.unread.set(userId, 0);
   await chat.save();
+
+  // The conversation has been read, so its message notifications have too —
+  // otherwise the bell keeps counting messages already seen in the chat.
+  await Notification.updateMany(
+    { user: userId, chat: chat._id, isRead: false },
+    { $set: { isRead: true, readAt: new Date() } },
+  ).catch(() => undefined);
 
   emitToChat(chatId, SocketEvent.CHAT_READ_STATE, { chatId, userId });
 };
