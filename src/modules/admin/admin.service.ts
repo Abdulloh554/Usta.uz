@@ -48,6 +48,7 @@ import type {
   ListReviewsInput,
   ListTransactionsInput,
   ListUsersInput,
+  NotifyUserInput,
   ResetPasswordInput,
   UpdateUserStatusInput,
 } from './admin.validator';
@@ -322,6 +323,28 @@ export const revokeSessions = async (adminId: string, userId: string): Promise<v
     AdminTarget.USER,
     userId,
     `${user.fullName()} barcha qurilmalardan chiqarildi`,
+  );
+};
+
+/**
+ * A message from the team to one person. It lands like a broadcast — in their
+ * notification feed, over the socket and as a push — but only for them.
+ */
+export const notifyUser = async (adminId: string, userId: string, input: NotifyUserInput): Promise<void> => {
+  const user = await loadManageableUser(adminId, userId);
+  await notify({
+    userId,
+    type: NotificationType.ANNOUNCEMENT,
+    title: input.title,
+    body: input.body,
+  });
+  await record(
+    adminId,
+    AdminAction.USER_NOTIFIED,
+    AdminTarget.USER,
+    userId,
+    `${user.fullName()} ga xabar yuborildi: ${input.title}`,
+    { title: input.title, body: input.body },
   );
 };
 

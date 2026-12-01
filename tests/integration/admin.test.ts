@@ -335,6 +335,37 @@ describe('admin routes', () => {
       expect(response.status).toBe(200);
       expect(await AdminLog.countDocuments({ action: AdminAction.USER_SESSIONS_REVOKED })).toBe(1);
     });
+
+    it('sends one person a message that lands in their notifications only', async () => {
+      const client = await makeClient();
+      const other = await makeClient();
+      const response = await request(app)
+        .post(`${PREFIX}/admin/users/${client.id as string}/notify`)
+        .set('Authorization', auth)
+        .send({ title: 'Salom', body: 'Profilingizni toʻldiring, iltimos.' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual({ sent: true });
+      const notes = await Notification.find({ user: client._id }).lean();
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toMatchObject({
+        type: NotificationType.ANNOUNCEMENT,
+        title: 'Salom',
+        body: 'Profilingizni toʻldiring, iltimos.',
+      });
+      expect(await Notification.countDocuments({ user: other._id })).toBe(0);
+      expect(await AdminLog.countDocuments({ action: AdminAction.USER_NOTIFIED })).toBe(1);
+    });
+
+    it('refuses an empty message', async () => {
+      const client = await makeClient();
+      const response = await request(app)
+        .post(`${PREFIX}/admin/users/${client.id as string}/notify`)
+        .set('Authorization', auth)
+        .send({ title: '', body: '' });
+      expect(response.status).toBe(422);
+      expect(await Notification.countDocuments({ user: client._id })).toBe(0);
+    });
   });
 
   describe('deleting a user', () => {

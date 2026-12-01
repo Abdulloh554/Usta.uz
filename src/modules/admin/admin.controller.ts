@@ -23,6 +23,7 @@ import type {
   ListUsersInput,
   MessagesQuery,
   RejectPaymentInput,
+  NotifyUserInput,
   ResetPasswordInput,
   TimeseriesQuery,
   UpdateChatInput,
@@ -89,6 +90,11 @@ export const adjustBalance = asyncHandler<AdminRequest>(async (req, res) => {
 export const revokeSessions = asyncHandler<AdminRequest>(async (req, res) => {
   await adminService.revokeSessions(req.user.id, id(req));
   ok(res, { revoked: true });
+});
+
+export const notifyUser = asyncHandler<AdminRequest>(async (req, res) => {
+  await adminService.notifyUser(req.user.id, id(req), req.body as NotifyUserInput);
+  ok(res, { sent: true });
 });
 
 export const resetPassword = asyncHandler<AdminRequest>(async (req, res) => {

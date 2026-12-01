@@ -21,6 +21,7 @@ import {
   listReviewsSchema,
   listTransactionsSchema,
   listUsersSchema,
+  notifyUserSchema,
   messagesSchema,
   rejectPaymentSchema,
   resetPasswordSchema,
@@ -71,6 +72,11 @@ adminRouter.post(
   controller.adjustBalance,
 );
 adminRouter.post('/users/:id/revoke-sessions', byId, controller.revokeSessions);
+adminRouter.post(
+  '/users/:id/notify',
+  validate({ params: idParamSchema, body: notifyUserSchema }),
+  controller.notifyUser,
+);
 adminRouter.post(
   '/users/:id/password',
   validate({ params: idParamSchema, body: resetPasswordSchema }),

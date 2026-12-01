@@ -20,6 +20,7 @@ export const AdminAction = {
   REVIEW_HIDDEN: 'review.hidden',
   REVIEW_RESTORED: 'review.restored',
   BROADCAST_SENT: 'broadcast.sent',
+  USER_NOTIFIED: 'user.notified',
   /*
    * The manual-payments contract names these three in snake_case, and the admin
    * panel filters the journal by exactly these strings.

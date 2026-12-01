@@ -41,6 +41,12 @@ export const updateUserStatusSchema = z
     message: 'Nothing to change',
   });
 
+/** A message from the team to one person: the same bounds as a broadcast. */
+export const notifyUserSchema = z.object({
+  title: z.string().trim().min(2).max(140),
+  body: z.string().trim().min(2).max(500),
+});
+
 export const adjustBalanceSchema = z.object({
   /** Signed so'm: positive credits the wallet, negative debits it. */
   amount: z
@@ -176,6 +182,7 @@ export type ListProductsInput = z.infer<typeof listProductsSchema>;
 export type ListReviewsInput = z.infer<typeof listReviewsSchema>;
 export type ListTransactionsInput = z.infer<typeof listTransactionsSchema>;
 export type BroadcastInput = z.infer<typeof broadcastSchema>;
+export type NotifyUserInput = z.infer<typeof notifyUserSchema>;
 export type ListLogsInput = z.infer<typeof listLogsSchema>;
 export type ListPaymentsInput = z.infer<typeof listPaymentsSchema>;
 export type ApprovePaymentInput = z.infer<typeof approvePaymentSchema>;
