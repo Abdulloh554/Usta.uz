@@ -1,9 +1,10 @@
 import type { Request, RequestHandler } from 'express';
-import { asyncHandler, noContent, ok } from '../../common/utils/http';
+import { asyncHandler, created, noContent, ok } from '../../common/utils/http';
 import type { AuthenticatedRequest } from '../../common/types';
 import * as adminService from './admin.service';
 import * as statsService from './stats.service';
 import * as paymentsService from './payments.service';
+import * as financeService from './finance.service';
 import { getBroadcast } from './broadcast.service';
 import { askAssistant, assistantStatus } from './assistant.service';
 import type {
@@ -12,6 +13,7 @@ import type {
   ApprovePaymentInput,
   AssistantInput,
   BroadcastInput,
+  CreateFinanceInput,
   DeleteUserInput,
   ListChatsInput,
   ListLogsInput,
@@ -27,6 +29,7 @@ import type {
   ResetPasswordInput,
   TimeseriesQuery,
   UpdateChatInput,
+  UpdateFinanceInput,
   UpdateProductInput,
   UpdateReviewInput,
   UpdateUserStatusInput,
@@ -210,4 +213,23 @@ export const broadcast = asyncHandler<AdminRequest>(async (req, res) => {
 
 export const listLogs = asyncHandler(async (req, res) => {
   ok(res, await adminService.listLogs(query<ListLogsInput>(req)));
+});
+
+/* — the owner's ledger ("Moliya") — */
+
+export const financeReport = asyncHandler(async (_req, res) => {
+  ok(res, await financeService.report());
+});
+
+export const createFinance = asyncHandler<AdminRequest>(async (req, res) => {
+  created(res, await financeService.createEntry(req.user.id, req.body as CreateFinanceInput));
+});
+
+export const updateFinance = asyncHandler(async (req, res) => {
+  ok(res, await financeService.updateEntry(id(req), req.body as UpdateFinanceInput));
+});
+
+export const deleteFinance = asyncHandler(async (req, res) => {
+  await financeService.deleteEntry(id(req));
+  noContent(res);
 });

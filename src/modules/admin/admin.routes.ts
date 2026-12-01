@@ -12,6 +12,7 @@ import {
   approvePaymentSchema,
   assistantSchema,
   broadcastSchema,
+  createFinanceSchema,
   deleteUserSchema,
   listChatsSchema,
   listLogsSchema,
@@ -27,6 +28,7 @@ import {
   resetPasswordSchema,
   timeseriesSchema,
   updateChatSchema,
+  updateFinanceSchema,
   updateProductSchema,
   updateReviewSchema,
   updateUserStatusSchema,
@@ -150,6 +152,16 @@ adminRouter.post(
   validate({ params: idParamSchema, body: rejectPaymentSchema }),
   controller.rejectPayment,
 );
+
+/* — the owner's ledger ("Moliya") — */
+adminRouter.get('/finance', controller.financeReport);
+adminRouter.post('/finance', validate({ body: createFinanceSchema }), controller.createFinance);
+adminRouter.patch(
+  '/finance/:id',
+  validate({ params: idParamSchema, body: updateFinanceSchema }),
+  controller.updateFinance,
+);
+adminRouter.delete('/finance/:id', byId, controller.deleteFinance);
 
 /* — broadcasts and the journal — */
 adminRouter.get('/broadcasts/:id', byId, controller.getBroadcastById);

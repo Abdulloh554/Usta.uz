@@ -184,6 +184,20 @@ export type ListTransactionsInput = z.infer<typeof listTransactionsSchema>;
 export type BroadcastInput = z.infer<typeof broadcastSchema>;
 export type NotifyUserInput = z.infer<typeof notifyUserSchema>;
 export type ListLogsInput = z.infer<typeof listLogsSchema>;
+export const createFinanceSchema = z.object({
+  kind: z.enum(['expense', 'income']),
+  amount: z.number().int().min(1).max(100_000_000_000),
+  category: z.string().trim().min(1).max(60),
+  note: z.string().trim().max(300).default(''),
+  date: z.coerce.date(),
+});
+
+export const updateFinanceSchema = createFinanceSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to update' });
+
+export type CreateFinanceInput = z.infer<typeof createFinanceSchema>;
+export type UpdateFinanceInput = z.infer<typeof updateFinanceSchema>;
 export type ListPaymentsInput = z.infer<typeof listPaymentsSchema>;
 export type ApprovePaymentInput = z.infer<typeof approvePaymentSchema>;
 export type RejectPaymentInput = z.infer<typeof rejectPaymentSchema>;
