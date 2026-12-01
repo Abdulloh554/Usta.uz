@@ -30,6 +30,10 @@ export const read = asyncHandler<AuthenticatedRequest>(async (req, res) => {
   ok(res, { read: true });
 });
 
+export const test = asyncHandler<AuthenticatedRequest>(async (req, res) => {
+  ok(res, await notificationService.sendTest(req.user.id));
+});
+
 export const registerDevice = asyncHandler<AuthenticatedRequest>(async (req, res) => {
   await notificationService.registerDevice(req.user.id, (req.body as DeviceInput).token);
   ok(res, { registered: true });

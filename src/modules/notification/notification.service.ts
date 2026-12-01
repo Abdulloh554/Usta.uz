@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
+import { redis } from '../../config/redis';
 import { logger } from '../../config/logger';
-import { NotFoundError } from '../../common/errors/ApiError';
+import { ConflictError, NotFoundError } from '../../common/errors/ApiError';
 // `NotificationType` is a merged const + type: it is imported as a value
 // because the copy table below is keyed by its members.
 import { NotificationType, type Language, type Paginated } from '../../common/types';
@@ -181,17 +183,59 @@ export const markAllRead = async (userId: string): Promise<void> => {
  * unsubscribed, or the person revoked the site's permission. Sending to them
  * again would only fail again.
  */
+const deadKey = (token: string): string =>
+  `push:dead:${createHash('sha256').update(token).digest('hex')}`;
+
+/** A month: long after any browser would still be offering the same subscription. */
+const DEAD_TTL_SECONDS = 30 * 24 * 60 * 60;
+
 setStaleTokenHandler(async (tokens) => {
   await User.updateMany(
     { pushTokens: { $in: tokens } },
     { $pull: { pushTokens: { $in: tokens } } },
   );
+  // Remembered, so the browser that offers it again is told to make a new one
+  // instead of having a dead subscription stored (and dropped) over and over.
+  await Promise.all(
+    tokens.map((token) => redis.set(deadKey(token), '1', 'EX', DEAD_TTL_SECONDS).catch(() => undefined)),
+  );
   logger.info('Dropped stale push subscriptions', { count: tokens.length });
 });
 
-/** Device registration — `$addToSet` keeps re-registration idempotent. */
+/**
+ * Device registration — `$addToSet` keeps re-registration idempotent. A
+ * subscription the push service has already declared dead is refused with
+ * `PUSH_SUBSCRIPTION_EXPIRED`; the web app then replaces it with a fresh one.
+ */
 export const registerDevice = async (userId: string, token: string): Promise<void> => {
+  const dead = await redis.get(deadKey(token)).catch(() => null);
+  if (dead) throw new ConflictError('This push subscription has expired', 'PUSH_SUBSCRIPTION_EXPIRED');
   await User.updateOne({ _id: userId }, { $addToSet: { pushTokens: token } });
+};
+
+const TEST_COPY: Record<Language, { title: string; body: string }> = {
+  uz: { title: 'Sinov bildirishnomasi', body: 'Bildirishnomalar ishlayapti ✅' },
+  ru: { title: 'Тестовое уведомление', body: 'Уведомления работают ✅' },
+  en: { title: 'Test notification', body: 'Notifications are working ✅' },
+};
+
+/** How long a test waits, so there is time to close the site and see it arrive. */
+export const TEST_DELAY_SECONDS = 10;
+
+/**
+ * Sends the person a notification to themselves after a short pause. Returns
+ * how many devices it will go to, so the app can say "none" up front.
+ */
+export const sendTest = async (userId: string): Promise<{ devices: number; delaySeconds: number }> => {
+  const user = await User.findById(userId).select('language pushTokens').lean();
+  if (!user) throw new NotFoundError('User');
+  const copy = TEST_COPY[user.language] ?? TEST_COPY.uz;
+  setTimeout(() => {
+    void notify({ userId, type: NotificationType.ANNOUNCEMENT, title: copy.title, body: copy.body }).catch(
+      () => undefined,
+    );
+  }, TEST_DELAY_SECONDS * 1_000);
+  return { devices: user.pushTokens.length, delaySeconds: TEST_DELAY_SECONDS };
 };
 
 export const unregisterDevice = async (userId: string, token: string): Promise<void> => {

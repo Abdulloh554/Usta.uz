@@ -241,25 +241,38 @@ export class WebPushProvider implements PushProvider {
       tokens.map(async (token) => {
         const subscription = decodeWebPushToken(token);
         if (!subscription) {
+          logger.warn('Web push subscription could not be read; dropping it');
           stale.push(token);
           return;
         }
+        const host = new URL(subscription.endpoint).hostname;
         try {
-          await webpush.sendNotification(subscription, payload, {
+          const result = await webpush.sendNotification(subscription, payload, {
             // An offer delivered after its window has closed rings for a job
             // that is already someone else's — the same rule as on Android.
             TTL: message.ringing ? 60 : 24 * 60 * 60,
             urgency: message.ringing ? 'high' : 'normal',
             topic: message.ringing ? 'offer' : undefined,
           });
+          // Every delivery is logged: "the phone got nothing" can then be told
+          // apart from "the push service never accepted it".
+          logger.info('Web push accepted', { host, status: result.statusCode });
         } catch (error) {
           const status = (error as { statusCode?: number }).statusCode;
+          const { body } = error as { body?: string };
           if (status === 404 || status === 410) {
+            logger.warn('Web push subscription expired; dropping it', {
+              host,
+              status,
+              detail: typeof body === 'string' ? body.slice(0, 200) : undefined,
+            });
             stale.push(token);
             return;
           }
           logger.warn('Web push delivery failed', {
+            host,
             status,
+            detail: typeof body === 'string' ? body.slice(0, 200) : undefined,
             message: error instanceof Error ? error.message.slice(0, 200) : String(error),
           });
         }
